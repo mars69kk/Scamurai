@@ -7,8 +7,17 @@ service-account*.json
 
 # Local recordings & runtime artifacts
 recordings/
+demo_video/audio/
+demo_video/clips/
+demo_video/assembled/
+demo_video/short_assembled/
+demo_video/*_manifest.json
+demo_video/*_timing.json
+demo_video/audio_durations.json
 *.wav
 *.mp3
+*.mp4
+*.webm
 
 # Python & Node
 __pycache__/

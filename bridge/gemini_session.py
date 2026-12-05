@@ -192,7 +192,10 @@ class GeminiLiveCallSession:
         api_key = os.getenv("GEMINI_API_KEY")
         if not api_key:
             raise RuntimeError("GEMINI_API_KEY is not set in environment or .env")
-        self._client = genai.Client(api_key=api_key)
+        self._client = genai.Client(
+            api_key=api_key,
+            http_options={"api_version": "v1beta"},
+        )
         self._model = os.getenv("GEMINI_LIVE_MODEL", "gemini-3.8-live")
         self._input_queue: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=200)
         self._stop_event = asyncio.Event()
@@ -277,92 +280,93 @@ class GeminiLiveCallSession:
                 )
 
     async def _receive_loop(self, session: Any) -> None:
-        async for message in session.receive():
-            if self._stop_event.is_set():
-                break
+        while not self._stop_event.is_set():
+            async for message in session.receive():
+                if self._stop_event.is_set():
+                    return
 
-            dirty = False
-            content = getattr(message, "server_content", None)
-            if content:
-                if getattr(content, "interrupted", False) is True:
-                    logger.info("[%s] Caller barge-in detected; flushing playback queue", self.call_id)
-                    self._on_barge_in()
+                dirty = False
+                content = getattr(message, "server_content", None)
+                if content:
+                    if getattr(content, "interrupted", False) is True:
+                        logger.info("[%s] Caller barge-in detected; flushing playback queue", self.call_id)
+                        self._on_barge_in()
 
-                model_turn = getattr(content, "model_turn", None)
-                if model_turn and getattr(model_turn, "parts", None):
-                    for part in model_turn.parts:
-                        inline_data = getattr(part, "inline_data", None)
-                        if inline_data and inline_data.data:
-                            pcm_8k = resample_24k_to_8k(inline_data.data)
-                            if pcm_8k:
-                                self._on_ai_audio_8k(pcm_8k)
+                    model_turn = getattr(content, "model_turn", None)
+                    if model_turn and getattr(model_turn, "parts", None):
+                        for part in model_turn.parts:
+                            inline_data = getattr(part, "inline_data", None)
+                            if inline_data and inline_data.data:
+                                pcm_8k = resample_24k_to_8k(inline_data.data)
+                                if pcm_8k:
+                                    self._on_ai_audio_8k(pcm_8k)
 
-                in_tx = getattr(content, "input_transcription", None)
-                if in_tx and getattr(in_tx, "text", None):
-                    if self.state.append_transcript("caller", in_tx.text):
-                        logger.info("[%s] CALLER: %s", self.call_id, in_tx.text.strip())
-                        dirty = True
+                    in_tx = getattr(content, "input_transcription", None)
+                    if in_tx and getattr(in_tx, "text", None):
+                        if self.state.append_transcript("caller", in_tx.text):
+                            logger.info("[%s] CALLER: %s", self.call_id, in_tx.text.strip())
+                            dirty = True
 
-                out_tx = getattr(content, "output_transcription", None)
-                if out_tx and getattr(out_tx, "text", None):
-                    if self.state.append_transcript("ai", out_tx.text):
-                        logger.info("[%s] AI: %s", self.call_id, out_tx.text.strip())
-                        dirty = True
+                    out_tx = getattr(content, "output_transcription", None)
+                    if out_tx and getattr(out_tx, "text", None):
+                        if self.state.append_transcript("ai", out_tx.text):
+                            logger.info("[%s] AI: %s", self.call_id, out_tx.text.strip())
+                            dirty = True
 
-                if getattr(content, "turn_complete", False) and self.state.hangup_requested:
-                    logger.info("[%s] Closing turn finished after verdict -> requesting hangup", self.call_id)
-                    self._on_request_hangup()
+                    if getattr(content, "turn_complete", False) and self.state.hangup_requested:
+                        logger.info("[%s] Closing turn finished after verdict -> requesting hangup", self.call_id)
+                        self._on_request_hangup()
 
-            tool_call = getattr(message, "tool_call", None)
-            if tool_call and getattr(tool_call, "function_calls", None):
-                responses: list[types.FunctionResponse] = []
-                for call in tool_call.function_calls:
-                    args = dict(call.args or {})
-                    logger.info("[%s] Tool call %s(%s)", self.call_id, call.name, args)
+                tool_call = getattr(message, "tool_call", None)
+                if tool_call and getattr(tool_call, "function_calls", None):
+                    responses: list[types.FunctionResponse] = []
+                    for call in tool_call.function_calls:
+                        args = dict(call.args or {})
+                        logger.info("[%s] Tool call %s(%s)", self.call_id, call.name, args)
 
-                    if call.name == "report_risk_update":
-                        if "risk_score" in args:
-                            self.state.risk_score = max(0, min(100, int(args["risk_score"])))
-                        if args.get("scam_category"):
-                            self.state.scam_category = str(args["scam_category"])
-                        self.state.merge_red_flags(args.get("red_flags"))
-                        self.state.merge_intel(args.get("extracted_intel"))
-                        if self.state.verdict == "ANALYZING" and self.state.risk_score >= 70:
-                            self.state.verdict = "SUSPICIOUS"
-                        dirty = True
-                        responses.append(
-                            types.FunctionResponse(
-                                id=call.id,
-                                name=call.name,
-                                response={"status": "logged"},
-                                scheduling="SILENT",
+                        if call.name == "report_risk_update":
+                            if "risk_score" in args:
+                                self.state.risk_score = max(0, min(100, int(args["risk_score"])))
+                            if args.get("scam_category"):
+                                self.state.scam_category = str(args["scam_category"])
+                            self.state.merge_red_flags(args.get("red_flags"))
+                            self.state.merge_intel(args.get("extracted_intel"))
+                            if self.state.verdict == "ANALYZING" and self.state.risk_score >= 70:
+                                self.state.verdict = "SUSPICIOUS"
+                            dirty = True
+                            responses.append(
+                                types.FunctionResponse(
+                                    id=call.id,
+                                    name=call.name,
+                                    response={"status": "logged"},
+                                    scheduling="SILENT",
+                                )
                             )
-                        )
 
-                    elif call.name == "finalize_verdict":
-                        self.state.verdict = str(args.get("verdict", "SUSPICIOUS")).upper()
-                        if "risk_score" in args:
-                            self.state.risk_score = max(0, min(100, int(args["risk_score"])))
-                        if args.get("scam_category"):
-                            self.state.scam_category = str(args["scam_category"])
-                        if args.get("summary"):
-                            self.state.summary = str(args["summary"])
-                        self.state.merge_red_flags(args.get("red_flags"))
-                        self.state.merge_intel(args.get("extracted_intel"))
-                        if args.get("should_hangup", True):
-                            self.state.hangup_requested = True
-                        dirty = True
-                        responses.append(
-                            types.FunctionResponse(
-                                id=call.id,
-                                name=call.name,
-                                response={"status": "verdict_recorded"},
-                                scheduling="SILENT",
+                        elif call.name == "finalize_verdict":
+                            self.state.verdict = str(args.get("verdict", "SUSPICIOUS")).upper()
+                            if "risk_score" in args:
+                                self.state.risk_score = max(0, min(100, int(args["risk_score"])))
+                            if args.get("scam_category"):
+                                self.state.scam_category = str(args["scam_category"])
+                            if args.get("summary"):
+                                self.state.summary = str(args["summary"])
+                            self.state.merge_red_flags(args.get("red_flags"))
+                            self.state.merge_intel(args.get("extracted_intel"))
+                            if args.get("should_hangup", True):
+                                self.state.hangup_requested = True
+                            dirty = True
+                            responses.append(
+                                types.FunctionResponse(
+                                    id=call.id,
+                                    name=call.name,
+                                    response={"status": "verdict_recorded"},
+                                    scheduling="SILENT",
+                                )
                             )
-                        )
 
-                if responses:
-                    await session.send_tool_response(function_responses=responses)
+                    if responses:
+                        await session.send_tool_response(function_responses=responses)
 
-            if dirty:
-                await self._on_state_update(self.state.to_firestore_fields())
+                if dirty:
+                    await self._on_state_update(self.state.to_firestore_fields())
