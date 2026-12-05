@@ -188,7 +188,7 @@ class PersonaRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "design1.html")
+    return FileResponse(STATIC_DIR / "design2.html")
 
 
 @app.get("/design/{variant}", response_class=HTMLResponse)

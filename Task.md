@@ -25,8 +25,8 @@
 - [x] Build `dashboard/app.py` (FastAPI + SSE live call feed + Screener/Honeypot persona toggle + GCS/local WAV streaming + demo call seeder)
 - [x] Build 3 modern dashboard design concepts (`/design/1` Sentinel Obsidian, `/design/2` Swiss Clarity, `/design/3` Katana Studio)
 - [x] Build Playwright E2E test suite (`e2e/tests/dashboard.spec.ts`)
-- [ ] **ACTION NEEDED:** User picks Design 1, 2, or 3 as default `/`
-- [ ] Deploy `dashboard/` to Google Cloud Run (`asia-southeast1`) and verify public HTTPS URL with Playwright
+- [x] Selected Design 2 (**Swiss Clarity**) locked in as default `/`
+- [ ] Deploy `dashboard/` to Google Cloud Run (`asia-southeast1`) once Firestore instructions are confirmed and verify public HTTPS URL with Playwright
 
 ### Phase 4 (Time-Boxed, 40 min max): PSTN SIP Trunk + Singtel Mobile Forwarding
 - [ ] Configure outbound SIP registration in `asterisk/pjsip.conf` (Telnyx / VoIP.ms US `+1` DID)
