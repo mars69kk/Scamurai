@@ -1,8 +1,14 @@
 # Scamurai — Real-Time AI Scam Call Terminator & Honeypot
 
-> *"Every year, Singaporeans lose hundreds of millions to phone scams—fake MAS officers, fake DBS alerts, fake SingPost fines. Blocking numbers fails because scammers spoof a new number every minute. So we built **Scamurai**—an AI voice defense blade powered by Asterisk and Gemini 3.8 Live that answers suspicious calls in real time, scores scam risk live, and even baits scammers into revealing their PayNow numbers and phishing links."*
+**Scamurai** is a real-time AI voice defense and scam-intelligence platform built at the **JustBuildLah with Gemini 4 Hackathon** to combat Singapore's growing wave of phone scams—from fake Monetary Authority of Singapore (MAS) officers and bank fraud alerts to bogus SingPost customs demands. Because scammers routinely spoof fresh caller IDs every minute, static blocklists fall short; Scamurai tackles the problem at the voice layer by answering suspicious calls live and turning every call into immediate protection and actionable intelligence.
 
-Built at the **JustBuildLah with Gemini 4 Hackathon** with Antigravity + Gemini.
+Notably, Scamurai demonstrates what a solo novice builder can ship in a single hackathon sprint with **Antigravity and Gemini**. Starting from research into the strict call-interception limits of consumer Android, iOS, and mobile carrier networks, the project pivoted to a practical carrier-agnostic architecture: rerouting calls into an **Asterisk 20 SIP** server, streaming bidirectional telephony audio over **AudioSocket** through a custom Python bridge to **Gemini 3.8 Live**, and syncing real-time transcripts, risk scores, extracted artifacts, and stereo call recordings to **Google Cloud Run**, **Cloud Firestore**, and **Cloud Storage** in Singapore (`asia-southeast1`).
+
+Through its live **Scamurai Fraud Console**, operators can switch with a single click between two distinct defense modes:
+- **Scam Call Screener Mode:** Automatically interrogates unknown callers, detects Singapore-specific scam red flags in real time via non-blocking Gemini tool calls, logs a structured verdict (`0–100` risk score), and terminates confirmed scam calls without user intervention.
+- **Honeypot Operations Mode:** Flips the script by engaging scammers in a natural Singlish-speaking persona to waste their time while drawing out high-value threat intelligence—including the scammer's **PayNow ID**, callback number, spoofed agency, officer ID, and phishing URLs—backed by stereo audio evidence stored in the cloud.
+
+By combining real SIP telephony, low-latency native audio AI, and cloud-hosted fraud telemetry, Scamurai aims to slice off a meaningful share of Singapore's phone scams while transforming nuisance calls into verifiable anti-scam intelligence.
 
 - **Live Fraud Console (Google Cloud Run · `asia-southeast1`):** https://scamurai-dashboard-747570630773.asia-southeast1.run.app
 - **Project Tracker:** [`Task.md`](Task.md)
@@ -27,13 +33,6 @@ Incoming Call (SIP Softphone / Singtel Call Forwarding -> SIP Trunk)
                            ▼
              Scamurai Fraud Console (Swiss Clarity UI on Cloud Run)
 ```
-
----
-
-## Two Defense Modes
-
-1. **Scam Call Screener Mode:** Answers incoming calls calmly, probes red flags (MAS/SPF impersonation, bank OTP / safety account demands), spikes the live risk score (`0–100`), logs every red flag to Firestore, uploads the stereo WAV to Cloud Storage, and automatically hangs up on confirmed scams.
-2. **Honeypot Operations Mode:** Flips with one click on the live Cloud Run console into a natural Singlish-speaking persona (*"Alamak, police? Wait ah, let me grab a pen..."*) that keeps scammers engaged and extracts actionable threat intelligence—**PayNow ID**, **callback number**, **officer staff ID**, **spoofed agency**, and **phishing URL**—all captured live on the Fraud Console.
 
 ---
 
