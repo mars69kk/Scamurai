@@ -113,7 +113,12 @@ class AudioSocketCallHandler:
             on_request_hangup=self.request_hangup,
         )
 
+        def _log_gemini_done(task: asyncio.Task) -> None:
+            if not task.cancelled() and task.exception():
+                logger.error("[%s] Gemini session failed: %s", self.call_id, task.exception(), exc_info=task.exception())
+
         gemini_task = asyncio.create_task(gemini.run())
+        gemini_task.add_done_callback(_log_gemini_done)
         drain_silence_ticks = 0
 
         try:
