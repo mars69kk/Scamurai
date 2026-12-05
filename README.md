@@ -10,6 +10,7 @@ Through its live **Scamurai Fraud Console**, operators can switch with a single 
 
 By combining real SIP telephony, low-latency native audio AI, and cloud-hosted fraud telemetry, Scamurai aims to slice off a meaningful share of Singapore's phone scams while transforming nuisance calls into verifiable anti-scam intelligence.
 
+- **Demo Video (`1080p`, 2m 43s):** [Watch / Download `Scamurai-JustBuildLah-Demo.mp4`](https://github.com/mars69kk/Scamurai/releases/download/v1.0.0/Scamurai-JustBuildLah-Demo.mp4) ([Release `v1.0.0`](https://github.com/mars69kk/Scamurai/releases/tag/v1.0.0))
 - **Live Fraud Console (Google Cloud Run · `asia-southeast1`):** https://scamurai-dashboard-747570630773.asia-southeast1.run.app
 - **Project Tracker:** [`Task.md`](Task.md)
 - **Demo Script:** [`demo_script.md`](demo_script.md)
