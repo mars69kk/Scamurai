@@ -8,6 +8,7 @@ when running locally or before Firestore is initialized), streams WAV audio from
 from __future__ import annotations
 
 import asyncio
+import hmac
 import json
 import logging
 import os
@@ -19,7 +20,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import FastAPI, Header, HTTPException, Request
 from fastapi.responses import FileResponse, HTMLResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -41,6 +42,8 @@ logger = logging.getLogger("scamurai.dashboard")
 PROJECT_ID = os.getenv("GCP_PROJECT_ID", "scamurai-516806")
 FIRESTORE_DATABASE = os.getenv("FIRESTORE_DATABASE", "scamurai")
 GCS_BUCKET = os.getenv("GCS_BUCKET", "scamurai-recordings-516806")
+ALLOW_DEMO_SEED = os.getenv("ALLOW_DEMO_SEED", "false").strip().lower() == "true"
+OPERATOR_PIN = os.getenv("OPERATOR_PIN", "").strip()
 LOCAL_RECORDINGS_DIR = Path(
     os.getenv("RECORDINGS_DIR", str(Path(__file__).resolve().parent.parent / "recordings"))
 ).resolve()
@@ -220,6 +223,8 @@ async def health() -> dict[str, Any]:
         "gcs_bucket": GCS_BUCKET,
         "firestore_connected": store._firestore_ok,
         "gcs_connected": store._gcs_ok,
+        "allow_demo_seed": ALLOW_DEMO_SEED,
+        "pin_required": bool(OPERATOR_PIN),
     }
 
 
@@ -231,11 +236,20 @@ async def get_config() -> dict[str, Any]:
         "project_id": PROJECT_ID,
         "gcs_bucket": GCS_BUCKET,
         "firestore_connected": store._firestore_ok,
+        "allow_demo_seed": ALLOW_DEMO_SEED,
+        "pin_required": bool(OPERATOR_PIN),
     }
 
 
 @app.post("/api/config/persona")
-async def set_persona(req: PersonaRequest) -> dict[str, Any]:
+async def set_persona(
+    req: PersonaRequest,
+    x_operator_pin: str | None = Header(default=None),
+) -> dict[str, Any]:
+    if OPERATOR_PIN:
+        provided = (x_operator_pin or "").strip()
+        if not hmac.compare_digest(provided, OPERATOR_PIN):
+            raise HTTPException(status_code=401, detail="Valid Operator PIN required to switch persona mode")
     return await asyncio.to_thread(store.set_persona_mode, req.mode)
 
 
@@ -243,7 +257,13 @@ async def set_persona(req: PersonaRequest) -> dict[str, Any]:
 async def get_calls(limit: int = 30) -> dict[str, Any]:
     calls = await asyncio.to_thread(store.list_calls, limit)
     mode = await asyncio.to_thread(store.get_persona_mode)
-    return {"mode": mode, "calls": calls}
+    return {
+        "mode": mode,
+        "calls": calls,
+        "firestore_connected": store._firestore_ok,
+        "allow_demo_seed": ALLOW_DEMO_SEED,
+        "pin_required": bool(OPERATOR_PIN),
+    }
 
 
 @app.get("/api/recordings/{call_id}.wav")
@@ -269,7 +289,13 @@ async def sse_stream(request: Request) -> StreamingResponse:
                 break
             calls = await asyncio.to_thread(store.list_calls, 25)
             mode = await asyncio.to_thread(store.get_persona_mode)
-            payload = {"mode": mode, "calls": calls, "firestore_connected": store._firestore_ok}
+            payload = {
+                "mode": mode,
+                "calls": calls,
+                "firestore_connected": store._firestore_ok,
+                "allow_demo_seed": ALLOW_DEMO_SEED,
+                "pin_required": bool(OPERATOR_PIN),
+            }
             serialized = json.dumps(payload, ensure_ascii=False)
             if serialized != last_fingerprint:
                 last_fingerprint = serialized
@@ -292,6 +318,8 @@ async def sse_stream(request: Request) -> StreamingResponse:
 @app.post("/api/demo/seed")
 async def seed_demo_call() -> dict[str, Any]:
     """Create a realistic Singapore scam call + short playable WAV for E2E & UI verification."""
+    if not ALLOW_DEMO_SEED:
+        raise HTTPException(status_code=403, detail="Demo seeding is disabled in production")
     now = datetime.now(timezone.utc).isoformat()
     call_id = f"demo-{uuid.uuid4().hex[:8]}"
     mode = await asyncio.to_thread(store.get_persona_mode)

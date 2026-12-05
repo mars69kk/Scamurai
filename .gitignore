@@ -1,6 +1,7 @@
 # Secrets & local environment
 .env
 .env.local
+asterisk/pjsip_telnyx.conf
 *.key
 *.pem
 service-account*.json

@@ -4,12 +4,17 @@
     calls: [],
     selectedId: null,
     firestoreConnected: false,
+    allowDemoSeed: false,
+    pinRequired: false,
   };
 
   const els = {
     btnScreener: document.getElementById("btn-screener"),
     btnHoneypot: document.getElementById("btn-honeypot"),
     btnSeed: document.getElementById("btn-seed"),
+    pinWrap: document.getElementById("pin-wrap"),
+    pinInput: document.getElementById("operator-pin"),
+    pinStatus: document.getElementById("pin-status"),
     callCount: document.getElementById("call-count"),
     callList: document.getElementById("call-list"),
     activeTitle: document.getElementById("active-title"),
@@ -45,6 +50,8 @@
   function renderMode() {
     els.btnScreener?.setAttribute("aria-pressed", String(state.mode === "screener"));
     els.btnHoneypot?.setAttribute("aria-pressed", String(state.mode === "honeypot"));
+    if (els.btnSeed) els.btnSeed.hidden = !state.allowDemoSeed;
+    if (els.pinWrap) els.pinWrap.hidden = !state.pinRequired;
   }
 
   function renderCallList() {
@@ -138,17 +145,44 @@
     }
   }
 
+  if (els.pinInput) {
+    const savedPin = sessionStorage.getItem("scamurai_pin") || "";
+    if (savedPin) els.pinInput.value = savedPin;
+    els.pinInput.addEventListener("input", () => {
+      sessionStorage.setItem("scamurai_pin", els.pinInput.value.trim());
+      els.pinInput.classList.remove("error");
+      if (els.pinStatus) els.pinStatus.textContent = "";
+    });
+  }
+
   async function setPersona(mode) {
-    state.mode = mode;
-    renderMode();
+    const prevMode = state.mode;
+    const pin = (els.pinInput?.value || sessionStorage.getItem("scamurai_pin") || "").trim();
+    if (els.pinStatus) els.pinStatus.textContent = "";
+    els.pinInput?.classList.remove("error");
+
     if (els.btnScreener) els.btnScreener.disabled = true;
     if (els.btnHoneypot) els.btnHoneypot.disabled = true;
     try {
-      await fetch("/api/config/persona", {
+      const headers = { "Content-Type": "application/json" };
+      if (pin) headers["X-Operator-Pin"] = pin;
+      const res = await fetch("/api/config/persona", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers,
         body: JSON.stringify({ mode }),
       });
+      if (res.status === 401) {
+        state.mode = prevMode;
+        renderMode();
+        els.pinInput?.classList.add("error");
+        els.pinInput?.focus();
+        if (els.pinStatus) els.pinStatus.textContent = "PIN required";
+        return;
+      }
+      if (res.ok) {
+        state.mode = mode;
+        renderMode();
+      }
     } finally {
       if (els.btnScreener) els.btnScreener.disabled = false;
       if (els.btnHoneypot) els.btnHoneypot.disabled = false;
@@ -176,6 +210,9 @@
     const data = await res.json();
     state.mode = data.mode || state.mode;
     state.calls = data.calls || [];
+    if (typeof data.firestore_connected === "boolean") state.firestoreConnected = data.firestore_connected;
+    if (typeof data.allow_demo_seed === "boolean") state.allowDemoSeed = data.allow_demo_seed;
+    if (typeof data.pin_required === "boolean") state.pinRequired = data.pin_required;
     renderMode();
     renderCallList();
     renderDetail();
@@ -194,6 +231,8 @@
       state.mode = data.mode || state.mode;
       state.calls = data.calls || [];
       state.firestoreConnected = Boolean(data.firestore_connected);
+      if (typeof data.allow_demo_seed === "boolean") state.allowDemoSeed = data.allow_demo_seed;
+      if (typeof data.pin_required === "boolean") state.pinRequired = data.pin_required;
       renderMode();
       renderCallList();
       renderDetail();
