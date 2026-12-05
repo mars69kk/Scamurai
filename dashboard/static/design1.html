@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Scamurai — Design 1: Sentinel Obsidian SOC</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c14;
+      --panel: #0f1624;
+      --panel-2: #151e30;
+      --border: #22304a;
+      --text: #eef2ff;
+      --muted: #8b9bb8;
+      --accent: #38bdf8;
+      --danger: #f43f5e;
+      --warn: #f59e0b;
+      --safe: #10b981;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top right, #111d35 0%, var(--bg) 50%);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between; gap: 16px;
+      padding: 14px 24px; border-bottom: 1px solid var(--border);
+      background: rgba(15, 22, 36, 0.88); backdrop-filter: blur(12px);
+      position: sticky; top: 0; z-index: 20;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #6366f1);
+      display: grid; place-items: center; font-weight: 800; font-size: 18px;
+    }
+    .brand h1 { font-size: 18px; letter-spacing: 0.02em; }
+    .brand small { display: block; font-size: 11px; color: var(--muted); }
+    .controls { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .segmented {
+      display: inline-flex; background: var(--bg); border: 1px solid var(--border);
+      border-radius: 999px; padding: 3px;
+    }
+    .segmented button {
+      border: 0; background: transparent; color: var(--muted); padding: 7px 14px;
+      border-radius: 999px; font-weight: 600; font-size: 13px; cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .segmented button[aria-pressed="true"] {
+      background: linear-gradient(135deg, #0284c7, #4f46e5); color: #fff;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.35);
+    }
+    .btn {
+      background: var(--panel-2); color: var(--text); border: 1px solid var(--border);
+      padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    }
+    .btn:hover { border-color: var(--accent); }
+    .design-nav { display: flex; gap: 6px; }
+    .design-nav a {
+      text-decoration: none; color: var(--muted); font-size: 12px; padding: 5px 10px;
+      border-radius: 6px; border: 1px solid var(--border);
+    }
+    .design-nav a.active { color: #fff; border-color: var(--accent); background: rgba(56, 189, 248, 0.15); }
+    main {
+      display: grid; grid-template-columns: 300px 1fr 340px; gap: 16px;
+      padding: 18px 24px; flex: 1;
+    }
+    @media (max-width: 1100px) { main { grid-template-columns: 1fr; } }
+    .card {
+      background: var(--panel); border: 1px solid var(--border); border-radius: var(--radius);
+      display: flex; flex-direction: column; overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 16px; border-bottom: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: space-between;
+      font-size: 13px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted);
+    }
+    .call-list { overflow-y: auto; max-height: calc(100vh - 150px); }
+    .call-item {
+      width: 100%; text-align: left; background: transparent; border: 0;
+      border-bottom: 1px solid var(--border); padding: 14px 16px; color: var(--text); cursor: pointer;
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .call-item:hover, .call-item[aria-selected="true"] { background: var(--panel-2); }
+    .call-item[aria-selected="true"] { border-left: 3px solid var(--accent); }
+    .row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+    .badge {
+      font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px;
+      text-transform: uppercase; letter-spacing: 0.04em;
+    }
+    .badge-scam { background: rgba(244, 63, 94, 0.2); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.45); }
+    .badge-suspicious { background: rgba(245, 158, 11, 0.2); color: #fcd34d; border: 1px solid rgba(245, 158, 11, 0.45); }
+    .badge-legit { background: rgba(16, 185, 129, 0.2); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.45); }
+    .badge-live { background: rgba(56, 189, 248, 0.2); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.45); }
+    .transcript-wrap { padding: 16px; display: flex; flex-direction: column; gap: 12px; overflow-y: auto; flex: 1; }
+    .msg { padding: 12px 14px; border-radius: 10px; max-width: 88%; line-height: 1.45; font-size: 14px; }
+    .msg.caller { align-self: flex-start; background: #1c1726; border: 1px solid #4c1d3d; }
+    .msg.ai { align-self: flex-end; background: #10243a; border: 1px solid #1d4e89; }
+    .msg-meta { font-size: 11px; color: var(--muted); margin-bottom: 4px; font-weight: 600; }
+    .audio-bar { padding: 12px 16px; border-top: 1px solid var(--border); background: var(--panel-2); }
+    audio { width: 100%; height: 36px; }
+    .risk-box { padding: 18px 16px; border-bottom: 1px solid var(--border); text-align: center; }
+    .risk-score { font-size: 46px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    progress { width: 100%; height: 10px; margin-top: 10px; accent-color: var(--danger); }
+    .section { padding: 14px 16px; border-bottom: 1px solid var(--border); }
+    .section h3 { font-size: 12px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin-bottom: 10px; }
+    .flag-list { list-style: none; display: flex; flex-direction: column; gap: 6px; font-size: 13px; }
+    .flag-list li { background: rgba(244, 63, 94, 0.1); border-left: 3px solid var(--danger); padding: 7px 10px; border-radius: 4px; }
+    .intel-grid { display: grid; gap: 8px; }
+    .intel-item { background: var(--bg); border: 1px solid var(--border); padding: 8px 10px; border-radius: 8px; font-size: 13px; }
+    .intel-item span { display: block; font-size: 11px; color: var(--muted); text-transform: uppercase; }
+    .empty { padding: 36px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-icon" aria-hidden="true">⚔</div>
+      <div>
+        <h1>SCAMURAI SOC</h1>
+        <small>Design 1: Sentinel Obsidian · Live Gemini 3.8 Voice Defense</small>
+      </div>
+    </div>
+    <div class="controls">
+      <nav class="design-nav" aria-label="Design switcher">
+        <a href="/design/1" class="active">1 · Obsidian</a>
+        <a href="/design/2">2 · Swiss Clarity</a>
+        <a href="/design/3">3 · Katana Studio</a>
+      </nav>
+      <div class="segmented" role="group" aria-label="AI Persona Mode">
+        <button id="btn-screener" type="button" aria-pressed="true" data-mode="screener">🛡 Screener</button>
+        <button id="btn-honeypot" type="button" aria-pressed="false" data-mode="honeypot">🍯 Honeypot</button>
+      </div>
+      <button id="btn-seed" type="button" class="btn">+ Simulate SG Scam Call</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="card" aria-label="Incoming call queue">
+      <div class="card-header">
+        <span>Call Stream</span>
+        <span id="call-count">0 calls</span>
+      </div>
+      <div id="call-list" class="call-list" role="listbox" aria-label="Calls"></div>
+    </section>
+
+    <section class="card" aria-label="Live call transcript">
+      <div class="card-header">
+        <span id="active-title">Select or simulate a call</span>
+        <span id="active-badge" class="badge badge-live">IDLE</span>
+      </div>
+      <div id="transcript" class="transcript-wrap" aria-live="polite">
+        <div class="empty">Waiting for incoming Asterisk SIP call or click <strong>+ Simulate SG Scam Call</strong>.</div>
+      </div>
+      <div class="audio-bar">
+        <audio id="audio-player" controls preload="none"></audio>
+      </div>
+    </section>
+
+    <aside class="card" aria-label="Threat intelligence">
+      <div class="card-header">
+        <span>Live Threat Verdict</span>
+        <span id="storage-pill">LIVE</span>
+      </div>
+      <div class="risk-box">
+        <div id="risk-score" class="risk-score">0</div>
+        <div id="scam-category" style="color: var(--muted); font-size: 13px; margin-top: 4px;">No active call</div>
+        <progress id="risk-bar" max="100" value="0" aria-label="Scam risk score"></progress>
+      </div>
+      <div class="section">
+        <h3>AI Summary</h3>
+        <p id="summary" style="font-size: 13px; line-height: 1.5; color: var(--muted);">—</p>
+      </div>
+      <div class="section">
+        <h3>Detected Red Flags</h3>
+        <ul id="red-flags" class="flag-list"><li style="border-color: var(--border); background: transparent; color: var(--muted);">None yet</li></ul>
+      </div>
+      <div class="section" style="border-bottom: 0; overflow-y: auto;">
+        <h3>Extracted Intel</h3>
+        <div id="intel-grid" class="intel-grid"></div>
+      </div>
+    </aside>
+  </main>
+
+  <script src="/static/dashboard.js"></script>
+</body>
+</html>

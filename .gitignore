@@ -1,0 +1,21 @@
+# Secrets & local environment
+.env
+.env.local
+*.key
+*.pem
+service-account*.json
+
+# Local recordings & runtime artifacts
+recordings/
+*.wav
+*.mp3
+
+# Python & Node
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+test-results/
+playwright-report/
+.pytest_cache/
