@@ -26,8 +26,9 @@ class GcpSync:
     """
 
     def __init__(self) -> None:
-        self.project_id = os.getenv("GCP_PROJECT_ID", "ple-engineering-dev")
-        self.bucket_name = os.getenv("GCS_BUCKET", "justbuildlah-recordings-ple-dev")
+        self.project_id = os.getenv("GCP_PROJECT_ID", "scamurai-516806")
+        self.firestore_db = os.getenv("FIRESTORE_DATABASE", "scamurai")
+        self.bucket_name = os.getenv("GCS_BUCKET", "scamurai-recordings-516806")
         self.default_mode = os.getenv("DEFAULT_PERSONA", "screener")
         self.local_dir = Path(os.getenv("RECORDINGS_DIR", "../recordings")).resolve()
         self.local_dir.mkdir(parents=True, exist_ok=True)
@@ -38,8 +39,8 @@ class GcpSync:
 
     def _init_clients(self) -> None:
         try:
-            self._db = firestore.Client(project=self.project_id)
-            logger.info("Firestore client ready (project=%s)", self.project_id)
+            self._db = firestore.Client(project=self.project_id, database=self.firestore_db)
+            logger.info("Firestore client ready (project=%s, db=%s)", self.project_id, self.firestore_db)
         except Exception as exc:
             logger.warning("Firestore unavailable (will retry/fallback locally): %s", exc)
             self._db = None

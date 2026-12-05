@@ -38,8 +38,9 @@ logging.basicConfig(
 )
 logger = logging.getLogger("scamurai.dashboard")
 
-PROJECT_ID = os.getenv("GCP_PROJECT_ID", "ple-engineering-dev")
-GCS_BUCKET = os.getenv("GCS_BUCKET", "justbuildlah-recordings-ple-dev")
+PROJECT_ID = os.getenv("GCP_PROJECT_ID", "scamurai-516806")
+FIRESTORE_DATABASE = os.getenv("FIRESTORE_DATABASE", "scamurai")
+GCS_BUCKET = os.getenv("GCS_BUCKET", "scamurai-recordings-516806")
 LOCAL_RECORDINGS_DIR = Path(
     os.getenv("RECORDINGS_DIR", str(Path(__file__).resolve().parent.parent / "recordings"))
 ).resolve()
@@ -63,7 +64,7 @@ class DataStore:
     def _init_gcp(self) -> None:
         if firestore is not None:
             try:
-                self._db = firestore.Client(project=PROJECT_ID)
+                self._db = firestore.Client(project=PROJECT_ID, database=FIRESTORE_DATABASE)
                 self._firestore_ok = True
             except Exception as exc:
                 logger.warning("Firestore init fallback to local: %s", exc)
@@ -159,6 +160,19 @@ class DataStore:
             json.dumps(call_doc, indent=2, ensure_ascii=False), encoding="utf-8"
         )
 
+    def upload_recording_bytes(self, call_id: str, data: bytes) -> str | None:
+        safe_id = "".join(c for c in call_id if c.isalnum() or c in ("-", "_"))
+        if not safe_id:
+            return None
+        if self._storage and self._gcs_ok:
+            try:
+                blob = self._storage.bucket(GCS_BUCKET).blob(f"recordings/{safe_id}.wav")
+                blob.upload_from_string(data, content_type="audio/wav")
+                return f"gs://{GCS_BUCKET}/recordings/{safe_id}.wav"
+            except Exception as exc:
+                logger.warning("GCS upload failed for %s: %s", safe_id, exc)
+        return None
+
     def get_recording_bytes(self, call_id: str) -> bytes | None:
         # Sanitize call_id to prevent path traversal
         safe_id = "".join(c for c in call_id if c.isalnum() or c in ("-", "_"))
@@ -188,7 +202,7 @@ class PersonaRequest(BaseModel):
 
 @app.get("/", response_class=HTMLResponse)
 async def index() -> FileResponse:
-    return FileResponse(STATIC_DIR / "design1.html")
+    return FileResponse(STATIC_DIR / "design2.html")
 
 
 @app.get("/design/{variant}", response_class=HTMLResponse)
@@ -298,6 +312,8 @@ async def seed_demo_call() -> dict[str, Any]:
             frames.extend(struct.pack("<hh", left, right))
         wf.writeframes(bytes(frames))
 
+    gcs_uri = await asyncio.to_thread(store.upload_recording_bytes, call_id, wav_path.read_bytes())
+
     if mode == "honeypot":
         doc = {
             "call_id": call_id,
@@ -332,7 +348,7 @@ async def seed_demo_call() -> dict[str, Any]:
             "ended_at": now,
             "duration_sec": 34.2,
             "recording_object": f"recordings/{call_id}.wav",
-            "recording_gcs_uri": None,
+            "recording_gcs_uri": gcs_uri,
         }
     else:
         doc = {
@@ -364,7 +380,7 @@ async def seed_demo_call() -> dict[str, Any]:
             "ended_at": now,
             "duration_sec": 18.6,
             "recording_object": f"recordings/{call_id}.wav",
-            "recording_gcs_uri": None,
+            "recording_gcs_uri": gcs_uri,
         }
 
     await asyncio.to_thread(store.save_call, doc)

@@ -141,11 +141,18 @@
   async function setPersona(mode) {
     state.mode = mode;
     renderMode();
-    await fetch("/api/config/persona", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode }),
-    });
+    if (els.btnScreener) els.btnScreener.disabled = true;
+    if (els.btnHoneypot) els.btnHoneypot.disabled = true;
+    try {
+      await fetch("/api/config/persona", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode }),
+      });
+    } finally {
+      if (els.btnScreener) els.btnScreener.disabled = false;
+      if (els.btnHoneypot) els.btnHoneypot.disabled = false;
+    }
   }
 
   async function seedDemoCall() {
