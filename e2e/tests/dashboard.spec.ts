@@ -13,9 +13,15 @@ test.describe("Scamurai Dashboard E2E (Swiss Clarity)", () => {
     await expect(page.getByRole("heading", { name: /Scamurai Fraud Console/i })).toBeVisible();
 
     // 2. Verify Screener mode and simulate a MAS/SPF impersonation call
-    await page.locator("#btn-screener").click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/config/persona") && r.status() === 200),
+      page.locator("#btn-screener").click(),
+    ]);
     await expect(page.locator("#btn-screener")).toHaveAttribute("aria-pressed", "true");
-    await page.locator("#btn-seed").click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/demo/seed") && r.status() === 200),
+      page.locator("#btn-seed").click(),
+    ]);
     await expect(page.locator("#active-badge")).toHaveText("SCAM");
     await expect(page.locator("#risk-score")).toHaveText("94");
     await expect(page.locator("#transcript")).toContainText("Inspector David Tan");
@@ -29,9 +35,15 @@ test.describe("Scamurai Dashboard E2E (Swiss Clarity)", () => {
     expect((await wavRes.body()).byteLength).toBeGreaterThan(1000);
 
     // 3. Switch to Honeypot mode and simulate a SingPost scam call
-    await page.locator("#btn-honeypot").click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/config/persona") && r.status() === 200),
+      page.locator("#btn-honeypot").click(),
+    ]);
     await expect(page.locator("#btn-honeypot")).toHaveAttribute("aria-pressed", "true");
-    await page.locator("#btn-seed").click();
+    await Promise.all([
+      page.waitForResponse((r) => r.url().includes("/api/demo/seed") && r.status() === 200),
+      page.locator("#btn-seed").click(),
+    ]);
     await expect(page.locator("#risk-score")).toHaveText("96");
     await expect(page.locator("#intel-grid")).toContainText("singpost-clearance-sg.example");
     await page.screenshot({ path: path.join(SCREENSHOT_DIR, "scamurai-swiss-clarity-final.png"), fullPage: true });
