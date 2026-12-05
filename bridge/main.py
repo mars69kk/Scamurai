@@ -91,11 +91,26 @@ class AudioSocketCallHandler:
 
         mode_str = await self.gcp.get_active_persona()
         mode: PersonaMode = "honeypot" if mode_str == "honeypot" else "screener"
-        logger.info("[%s] Starting call (mode=%s)", self.call_id, mode)
+
+        # Read real PSTN / SIP Caller ID written by Asterisk dialplan sidecar if available
+        caller_id = "SIP Caller"
+        caller_file = self.gcp.local_dir / f"{self.call_id}.caller"
+        if caller_file.exists():
+            try:
+                raw_cid = caller_file.read_text(encoding="utf-8", errors="ignore").strip()
+                if raw_cid:
+                    caller_id = raw_cid
+            finally:
+                try:
+                    caller_file.unlink()
+                except Exception:
+                    pass
+
+        logger.info("[%s] Starting call (mode=%s, caller=%s)", self.call_id, mode, caller_id)
 
         wav_path = self.gcp.local_dir / f"{self.call_id}.wav"
         recorder = StereoWavRecorder(wav_path)
-        await self.gcp.start_call(self.call_id, mode=mode, caller="SIP Caller")
+        await self.gcp.start_call(self.call_id, mode=mode, caller=caller_id)
 
         # Coalesce rapid Firestore writes cleanly
         sync_lock = asyncio.Lock()

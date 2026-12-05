@@ -51,6 +51,16 @@
       background: var(--text); color: #fff; border: 0; padding: 8px 14px;
       border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
     }
+    .pin-wrap {
+      display: inline-flex; align-items: center; gap: 6px;
+    }
+    .pin-input {
+      width: 132px; padding: 6px 10px; border: 1px solid var(--border);
+      border-radius: 8px; font-size: 13px; background: var(--surface); color: var(--text);
+    }
+    .pin-input.error { border-color: var(--danger); background: #fef2f2; }
+    .pin-status { font-size: 12px; font-weight: 600; color: var(--danger); }
+    [hidden] { display: none !important; }
     .shell {
       display: grid; grid-template-columns: 320px 1fr; flex: 1;
       max-width: 1440px; width: 100%; margin: 0 auto; border-left: 1px solid var(--border); border-right: 1px solid var(--border);
@@ -113,11 +123,15 @@
       <small>Real-Time AI Call Screening &amp; Threat Extraction · Gemini 3.8 Live</small>
     </div>
     <div class="controls">
+      <div id="pin-wrap" class="pin-wrap" hidden>
+        <input id="operator-pin" class="pin-input" type="password" autocomplete="off" placeholder="Operator PIN" aria-label="Operator PIN" />
+        <span id="pin-status" class="pin-status" role="status" aria-live="polite"></span>
+      </div>
       <div class="segmented" role="group" aria-label="AI Persona Mode">
         <button id="btn-screener" type="button" aria-pressed="true" data-mode="screener">Screener</button>
         <button id="btn-honeypot" type="button" aria-pressed="false" data-mode="honeypot">Honeypot</button>
       </div>
-      <button id="btn-seed" type="button" class="btn">+ Simulate SG Scam Call</button>
+      <button id="btn-seed" type="button" class="btn" hidden>+ Simulate SG Scam Call</button>
     </div>
   </header>
 

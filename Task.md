@@ -31,9 +31,14 @@
 - [x] Grant Cloud Run service account Firestore (`roles/datastore.user`) & GCS (`roles/storage.objectAdmin`) roles
 - [x] Verify live Cloud Run + Firestore `scamurai` + GCS end-to-end with Playwright (`1 passed`, 2.0s)
 
-### Phase 4 (Time-Boxed / Optional): PSTN SIP Trunk + Singtel Mobile Forwarding
-- [ ] Configure outbound SIP registration in `asterisk/pjsip.conf` (Telnyx / VoIP.ms US `+1` DID)
-- [ ] Enable Singtel mobile call forwarding (`**21*+1<DID>#`) and verify live PSTN call to Gemini
+### Phase 4 (Issue `#4`): Stage 2 PSTN SIP Trunk (Telnyx `+65`) & Singtel Conditional Forwarding
+- [x] Add dedicated Telnyx PJSIP outbound-registration transport (`transport-udp-telnyx` on UDP `5062`, 30s NAT keepalive, symmetric RTP) with runtime `.env` rendering into gitignored `asterisk/pjsip_telnyx.conf`
+- [x] Add safe native Asterisk `FILE()` Caller ID passthrough (`${CALLERID(num)}`) to `bridge/main.py` and Cloud Run Fraud Console
+- [x] Harden Cloud Run console (`scamurai-dashboard-00003-fm5`): disable `/api/demo/seed` (`ALLOW_DEMO_SEED=false`, returns `403`), enforce `OPERATOR_PIN` on persona switching (`401` without valid `X-Operator-Pin`), verified live with Playwright E2E
+- [ ] **PENDING (Telnyx Portal):** Submit Singapore `+65` KYC (ID + <3-month SG proof of address) at https://portal.telnyx.com, purchase a `+65` DID, create a Singapore/APAC SIP Credentials Connection (`G.711 u-law / a-law`), and assign the DID
+- [ ] **PENDING (Local `.env`):** Add `TELNYX_SIP_USER`, `TELNYX_SIP_PASSWORD`, and `TELNYX_SIP_DOMAIN=sip.telnyx.com` to gitignored `.env`
+- [ ] **PENDING (Live Verification):** Restart Asterisk (`bash scripts/start_asterisk.sh`) + bridge (`bash scripts/start_bridge.sh`), confirm `pjsip show registrations` reports **`Registered`**, call the Telnyx `+65` DID from a second mobile to verify 2-way Gemini 3.8 Live voice + real Caller ID on Cloud Run
+- [ ] **PENDING (Singtel Mobile):** Enable conditional no-answer forwarding (`**61*+65<TELNYX_DID>#`), test declining/unanswered call to Scamurai, confirm `##61#` cleanly disables forwarding, and close Issue `#4`
 
 ### Phase 5: Demo Rehearsal & Recording
 - [x] Author 2.5m teleprompter script (`demo_script.md`) with Opening Hook, Take 1 (Screener), Take 2 (Honeypot), and Closing Architecture
